@@ -27,6 +27,12 @@ fg_data$relative_distance <- ifelse((fg_data$kick_distance > 49),
                                            )
                                     )
 
+# Creating a new column titled high_pressure where 1 = high pressure and 2 = low pressure
+fg_data$high_pressure <- ifelse((fg_data$game_seconds_remaining < 120 & 
+                                   fg_data$score_differential < 0 & 
+                                   fg_data$score_differential > -4), 1, 2)
+
+
 # Creating a vector where each team is only featured once
 unique_teams <- unique(fg_data$posteam)
 
@@ -63,6 +69,7 @@ rownames(team_v_result_percent_table) <- c("Made", "Missed")
 # Graphing that table above
 barplot(team_v_result_percent_table,
         beside = FALSE,
+        las = 2,
         main = "Field goal results based on teams",
         xlab = "Results",
         ylab = "Percentage",
@@ -127,6 +134,13 @@ barplot(distance_v_result_given_high_pressure_percent_table,
         ylab = "Percentage",
         col = c("darkgreen", "red3"))
 
+# Making a histogram of kick distances
+hist(fg_data$kick_distance, main = "Kick Distance Spread",
+     xlab = "Distance", ylab = "Count", col = "lightblue", xlim = c(10,70), ylim = c(0,200))
+
+# Placing a line to symbolize the mean
+abline(v = mean(fg_data$kick_distance), lwd = 3, lty = 2, col = "red3")
+
 # Altering the roof column so that 1 = indoors and 2 = outdoors
 fg_data$roof <- ifelse((fg_data$roof == "outdoors"), 2, 1)
 
@@ -144,8 +158,6 @@ barplot(roof_v_result_percent_table,
         ylab = "Percentage",
         col = c("darkgreen", "red3"))
 
-# Creating a new column titled high_pressure where 1 = high pressure and 2 = low pressure
-fg_data$high_pressure <- ifelse((fg_data$game_seconds_remaining < 60 & fg_data$score_differential < 0 & fg_data$score_differential > -4), 1, 2)
 
 # Creating a table displaying pressure v. results
 pressure_v_result_table <- table(fg_data$field_goal_result, fg_data$high_pressure)
@@ -197,6 +209,27 @@ for (kicker in unique_kickers) {
     least_accurate <- c(kicker, least_accurate)
   }
 }
+
+# Putting all the kickers on one plot
+# First we need to single out kickers who had more than 20 attempts
+qualified_kickers <- ""
+for (kicker in unique_kickers) {
+  kicker_data <- fg_data[fg_data$kicker_player_name == kicker,]
+  if (nrow(kicker_data) < 20)
+    next
+  qualified_kickers <- c(qualified_kickers, kicker)
+}
+qualified_kicker_plays <- fg_data[fg_data$kicker_player_name %in% qualified_kickers,]
+kicker_v_result_table <- table(qualified_kicker_plays$field_goal_result, qualified_kicker_plays$kicker_player_name)
+kicker_v_result_percent_table <- prop.table(kicker_v_result_table, margin = 2) * 100
+rownames(kicker_v_result_percent_table) <- c("Made", "Missed")
+barplot(kicker_v_result_percent_table,
+        beside = FALSE,
+        las = 2,
+        main = "Field goal results based on kickers",
+        xlab = "Results",
+        ylab = "Percentage",
+        col = c("darkgreen", "red3"))
 
 # Graphing distance vs. result on a boxplot
 boxplot(fg_data$kick_distance~fg_data$field_goal_result,
@@ -291,6 +324,7 @@ rownames(stadium_v_result_percent_table) <- c("Made", "Missed")
 # Graphing that table above
 barplot(stadium_v_result_percent_table,
         beside = FALSE,
+        las = 2,
         main = "Field goal results based on stadiums",
         xlab = "Results",
         ylab = "Percentage",
@@ -369,7 +403,7 @@ barplot(rookie_v_result_percent_ld_table,
         ylab = "Percentage",
         col = c("darkgreen", "red3"))
 
-# Doing the same thing for high pressure plays
+# Doing the same thing for high pressure plays (we realized that the sample size is too small to make a meaningful observation)
 high_pressure_plays <- fg_data[fg_data$high_pressure == 1,]
 rookie_v_result_given_high_pressure_table <- table(high_pressure_plays$field_goal_result, high_pressure_plays$rookie_or_not)
 rookie_v_result_given_high_pressure_percent_table <- prop.table(rookie_v_result_given_high_pressure_table, margin = 2) * 100
@@ -424,3 +458,177 @@ boxplot(fg_data$fg_prob~fg_data$field_goal_result,
         xlab = "Result (1=made), (2=missed)",
         ylab = "Probability",
         col = c("darkgreen", "red3"))
+
+# Making a high pressure results given long distance barplot
+hp_results_given_ld <- table(ld_plays$field_goal_result, ld_plays$high_pressure)
+hp_results_given_ld_percent <- prop.table(hp_results_given_ld, margin = 2) * 100
+rownames(hp_results_given_ld_percent) <- c("Made", "Missed")
+colnames(hp_results_given_ld_percent) <- c("High Pressure", "Low Pressure")
+
+# Graphing that table above
+barplot(hp_results_given_ld_percent,
+        beside = FALSE,
+        legend.text = TRUE,
+        main = "Field goal results vs. pressure given long distance",
+        xlab = "Results",
+        ylab = "Percentage",
+        col = c("darkgreen", "red3"))
+
+# Chi-squared test for rookies (can't reject H0)
+chisq_rookie_table <- table(fg_data$field_goal_result, fg_data$rookie_or_not)
+rookie_chisq_results <- chisq.test(chisq_rookie_table)
+
+#Chi-squared test for home team (can't reject H0)
+chisq_home_table <- table(fg_data$field_goal_result, fg_data$home_or_not)
+home_chisq_results <- chisq.test(chisq_home_table)
+
+# Chi-squared test for rain (can't reject H0, almost statistically significant)
+chisq_rain_table <- table(fg_data$field_goal_result, fg_data$rain_or_not)
+rain_chisq_results <- chisq.test(chisq_rain_table)
+
+#Chi-squared test for roof (can't reject H0)
+chisq_roof_table <- table(fg_data$field_goal_result, fg_data$roof)
+roof_chisq_results <- chisq.test(chisq_roof_table)
+
+#Chi-squared test for pressure (can't reject H0)
+chisq_pressure_table <- table(fg_data$field_goal_result, fg_data$high_pressure)
+pressure_chisq_results <- chisq.test(chisq_pressure_table)
+
+# Chi-squared test for relative distance (reject H0 in favor of HA)
+chisq_distance_table <- table(fg_data$field_goal_result, fg_data$relative_distance)
+distance_chisq_results <- chisq.test(chisq_distance_table)
+
+# Chi-squared test for kickers (can't reject H0)
+chisq_kicker_test <- table(qualified_kicker_plays$field_goal_result, qualified_kicker_plays$kicker_player_name)
+kicker_chisq_results <- chisq.test(chisq_kicker_test)
+
+# Two sample t test for temperature (can't reject H0)
+t_test_temp <- t.test(fg_data$temp ~ fg_data$field_goal_result)
+
+# Two sample t test for wind (can't reject H0)
+t_test_wind <- t.test(fg_data$wind ~ fg_data$field_goal_result)
+
+# Two sample t test for experience (can't reject H0)
+t_test_experience <- t.test(fg_data$experience ~ fg_data$field_goal_result)
+
+# Two sample t test for kick distance (reject H0 in favor of HA)
+t_test_distance <- t.test(fg_data$kick_distance ~ fg_data$field_goal_result)
+
+# Conclusion from tests
+# Rain and kick_distance are the two greatest factors determining field goal results
+
+# Now let's see how the presence of rain effects the extent to which distance effects results
+rain_plays <- fg_data[fg_data$rain_or_not == 1,]
+
+# Making a relative distance vs. results given rain table
+distance_v_results_given_rain <- table(rain_plays$field_goal_result, rain_plays$relative_distance)
+distance_v_results_given_rain_percent <- prop.table(distance_v_results_given_rain, margin = 2) * 100
+rownames(distance_v_results_given_rain_percent) <- c("Made", "Missed")
+colnames(distance_v_results_given_rain_percent) <- c("Short", "Medium", "Long")
+
+# Graphing that table above
+barplot(distance_v_results_given_rain_percent,
+        beside = FALSE,
+        legend.text = TRUE,
+        main = "Field goal results across distances given rain",
+        xlab = "Results",
+        ylab = "Percentage",
+        col = c("darkgreen", "red3"))
+
+# Showing this on a boxplot
+boxplot(rain_plays$kick_distance~rain_plays$field_goal_result,
+        main = "Distance v. results given rain",
+        xlab = "Result (1=made), (2=missed)",
+        ylab = "Distance (yards)",
+        col = c("darkgreen", "red3"))
+
+# Doing a two sample t test to validate these results
+t_test_distance_rain <- t.test(fg_data$kick_distance ~ fg_data$field_goal_result)
+
+# Recoding the field goal result factors for the next steps
+fg_data$field_goal_result <- ifelse((fg_data$field_goal_result == 1), 1, 0)
+
+# Plotting results vs. distance scatter plot
+plot(fg_data$field_goal_result~fg_data$kick_distance, 
+     pch = 19, 
+     xlim = c(0,70),
+     ylim = c(0, 1),
+     xlab = "Kick distance (yards)",
+     ylab = "Field Goal Probability =",
+     col = ifelse((fg_data$field_goal_result == 1), "darkgreen", "red3"))
+
+# Making a linear regression model
+simple_model <- lm(field_goal_result~kick_distance, data = fg_data)
+summary(simple_model)
+
+# Putting that line on the plot
+abline(simple_model, col = "navy", lty = 2, lwd = 4)
+
+# Making a more complicated model that takes into account rain
+rain_model <- lm(field_goal_result~kick_distance + factor(rain_or_not),data = fg_data)
+summary(rain_model)
+
+# Now making an interaction model
+interaction_model <- lm(field_goal_result~kick_distance * factor(rain_or_not), data = fg_data)
+summary(interaction_model)
+
+# Making predictions with the model
+# First making a new data frame called test data without field goal results
+test_data <- data.frame(kick_distance = c(20:70))
+
+# Now making predictions
+test_data_predictions <- predict(simple_model, newdata = test_data, interval = "confidence")
+
+# Plotting the fg_prob column against distance
+plot(fg_data$fg_prob~fg_data$kick_distance,
+     xlab = "Kick distance",
+     ylab = "Predicted probability",
+     pch = 19,
+     col = adjustcolor(ifelse((fg_data$field_goal_result == 1), "darkgreen", "red3"), alpha = 0.3),
+     xlim = c(20,70),
+     ylim = c(0,1),
+     main = "NFL predictions vs. our predictions")
+
+# Adding lines symbolizing the greatest and least possible probability
+abline(h = 0, col = "red3", lty = 2, lwd = 2)
+abline(h = 1, col = "darkgreen", lty = 2, lwd = 2)
+
+# Adding regression line        
+abline(simple_model, col = "black", lty = 2, lwd = 3)
+
+# Simulating regression line that data collectors used to make probability guesses
+simulated_model <- lm(fg_data$fg_prob~fg_data$kick_distance)
+summary(simulated_model)
+
+# Adding that regression line as well to compare it to ours
+# abline(simulated_model, col = "purple2", lty = 2, lwd = 3)
+
+# Log stuff
+fg_data$log_kick_distance <- log(fg_data$kick_distance)
+log_model <- lm(field_goal_result ~ log_kick_distance, data = fg_data)
+log_data <- data.frame(log_kick_distance = log(c(10:70)))
+log_data_predictions <- predict(log_model, newdata =  log_data, interval = "confidence")
+
+# Plotting predictions
+plot(c(10:70), log_data_predictions[, 1], 
+     ylim = c(0,1), 
+     ylab = "Predictions", 
+     xlab = "Kick Distance", 
+     main = "Log model Predictions",
+     col = "navy",
+     pch = 19)
+
+# Adding lines at 1 and 0
+abline(h = 0, col = "red3", lty = 2, lwd = 2)
+abline(h = 1, col = "darkgreen", lty = 2, lwd = 2)
+
+# Adding NFL predictions
+points(fg_data$fg_prob~fg_data$kick_distance,
+       col = adjustcolor(ifelse((fg_data$field_goal_result == 1), "darkgreen", "red3"), alpha = 0.3),
+       pch = 19)
+
+# Creating "useful" data frame for project
+useful_data_cols <- c("field_goal_result", "kick_distance", "relative_distance", "high_pressure", "roof", "rain_or_not", "home_or_not", "experience", "rookie_or_not", "relative_weather", "temp", "wind")
+useful_data <- fg_data[,useful_data_cols]
+
+
